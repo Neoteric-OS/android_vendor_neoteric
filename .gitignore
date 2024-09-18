@@ -6,3 +6,5 @@ prebuilt/
 
 # Neoteric translations
 translations/
+config.bat
+node_modules
