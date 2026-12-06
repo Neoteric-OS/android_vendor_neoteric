@@ -1,7 +1,7 @@
 runtime_resource_overlay {
     name: "NeotericNetworkStackOverlay",
     certificate: "platform",
-    system_ext_specific: true
+    product_specific: true
 }
 
 
@@ -9,5 +9,5 @@ runtime_resource_overlay {
     name: "NeotericNetworkStackMainlineOverlay",
     manifest: "AndroidGoogleManifest.xml",
     certificate: "platform",
-    system_ext_specific: true
+    product_specific: true
 }
