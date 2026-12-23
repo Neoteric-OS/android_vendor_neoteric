@@ -88,6 +88,9 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += \
     debug.graphics.game_default_frame_rate.disabled=true
 
 # Google - GMS
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.com.google.clientidbase=$(PRODUCT_GMS_CLIENTID_BASE)
+
 $(call inherit-product, vendor/gms/products/gms.mk)
 
 # Pixel goodies
