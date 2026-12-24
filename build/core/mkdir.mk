@@ -18,6 +18,7 @@ endif
 
 include $(BUILD_SYSTEM)/base_rules.mk
 
+ifneq ($(filter $(LOCAL_MODULE),$(PRODUCT_PACKAGES)),)
 $(LOCAL_SOONG_INSTALL_DIR):
 	@mkdir -p $@
 
@@ -25,6 +26,9 @@ $(LOCAL_BUILT_MODULE): $(LOCAL_SOONG_INSTALL_DIR) $(LOCAL_ADDITIONAL_DEPENDENCIE
 	@mkdir -p $(dir $@)
 	@touch $@
 
-ifneq ($(filter $(LOCAL_MODULE),$(PRODUCT_PACKAGES)),)
 ALL_DEFAULT_INSTALLED_MODULES += $(LOCAL_SOONG_INSTALL_DIR)
+else
+$(LOCAL_BUILT_MODULE): $(LOCAL_ADDITIONAL_DEPENDENCIES)
+	@mkdir -p $(dir $@)
+	@touch $@
 endif
