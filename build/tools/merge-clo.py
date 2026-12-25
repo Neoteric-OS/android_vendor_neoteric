@@ -33,6 +33,8 @@ import argparse
 import os
 import shutil
 import subprocess
+import sys
+import tempfile
 import time
 import xml.etree.ElementTree as Et
 from concurrent.futures import ThreadPoolExecutor
@@ -353,6 +355,52 @@ def merge(repo_lst, is_system, branch, wlan_tag=None):
     REPOS_RESULTS.update({"Successes": successes, "Skipped": skipped, "Failures": failures})
 
 
+def download_manifest_xml(url):
+    """Downloads a manifest XML from URL and validates it is a <manifest> XML document."""
+    print(f"Downloading manifest from: {url}")
+    result = subprocess.run(
+        [
+            "curl",
+            "--fail",
+            "--location",
+            "--retry",
+            "5",
+            "--retry-delay",
+            "10",
+            url,
+        ],
+        stdout=subprocess.PIPE,
+        check=True,
+    )
+    try:
+        root = Et.fromstring(result.stdout)
+    except Et.ParseError as err:
+        raise RuntimeError(
+            f"Downloaded content from {url} is not valid XML (possible auth redirect or error page): {err}"
+        ) from err
+
+    if root.tag != "manifest":
+        raise RuntimeError(
+            f"Downloaded XML from {url} is not a repo manifest (root tag: <{root.tag}>)"
+        )
+
+    return Et.ElementTree(root)
+
+
+def write_manifest_atomic(tree, manifest_path):
+    """Writes an ElementTree to manifest_path atomically to avoid corrupting manifests."""
+    manifest_dir = os.path.dirname(manifest_path)
+    tmp_fd, tmp_path = tempfile.mkstemp(prefix=".manifest-", suffix=".xml.tmp", dir=manifest_dir)
+    try:
+        with os.fdopen(tmp_fd, "wb") as tmp_file:
+            tree.write(tmp_file)
+        os.replace(tmp_path, manifest_path)
+    except BaseException:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise
+
+
 def merge_manifest(is_system, branch):
     if is_system:
         manifest_name = "system"
@@ -363,33 +411,18 @@ def merge_manifest(is_system, branch):
 
     # Construct the raw URL for the manifest file
     raw_url = f"https://git.codelinaro.org/clo/la/la/{manifest_name}/manifest/-/raw/release/{branch}.xml"
-    print(f"Downloading manifest from: {raw_url}")
 
-    # Download the manifest using curl. --fail keeps CLO error pages (404 for a
-    # bad tag, 429 when rate limited) from being written out as the manifest,
-    # and --retry rides out the rate limiting.
-    subprocess.run(
-        [
-            "curl",
-            "--fail",
-            "--location",
-            "--retry",
-            "5",
-            "--retry-delay",
-            "10",
-            "-o",
-            manifest_path,
-            raw_url,
-        ],
-        check=True,
-    )
+    # Download and validate the manifest in memory before touching .repo/manifests/.
+    # This prevents CLO error pages or auth redirects (HTTP 200 HTML) from corrupting manifests.
+    tree = download_manifest_xml(raw_url)
+    root = tree.getroot()
 
     wlan_tag = None
+    wlan_tree = None
+    wlan_manifest_path = "{0}/.repo/manifests/wlan.xml".format(WORKING_DIR)
 
     if not is_system:
         # Check for wlan in vendor manifest refs
-        tree = Et.parse(manifest_path)
-        root = tree.getroot()
         wlan_manifest_tag = None
         wlan_server = "https://git.codelinaro.org/clo/la"
         wlan_project = "techpack/wlan/manifest"
@@ -410,64 +443,53 @@ def merge_manifest(is_system, branch):
 
         if wlan_manifest_tag:
             print(f"Found WLAN manifest tag from vendor manifest: {wlan_manifest_tag}")
-            wlan_manifest_path = "{0}/.repo/manifests/wlan.xml".format(WORKING_DIR)
-            wlan_raw_url = f"{wlan_server}/{wlan_project}/-/raw/release/{wlan_manifest_tag}.xml"
-            print(f"Downloading WLAN manifest from: {wlan_raw_url}")
-            subprocess.run(
-                [
-                    "curl",
-                    "--fail",
-                    "--location",
-                    "--retry",
-                    "5",
-                    "--retry-delay",
-                    "10",
-                    "-o",
-                    wlan_manifest_path,
-                    wlan_raw_url,
-                ],
-                check=True,
-            )
+            public_server = "https://git.codelinaro.org/clo/la"
+            candidate_servers = [wlan_server.rstrip("/")]
+            if public_server not in candidate_servers:
+                candidate_servers.append(public_server)
 
-            # Clean up wlan.xml
-            with open(wlan_manifest_path) as wlan_xml:
-                wlan_tree = Et.parse(wlan_xml)
+            for server in candidate_servers:
+                wlan_raw_url = f"{server}/{wlan_project}/-/raw/release/{wlan_manifest_tag}.xml"
+                try:
+                    wlan_tree = download_manifest_xml(wlan_raw_url)
+                    break
+                except (subprocess.CalledProcessError, RuntimeError) as err:
+                    print(f"Warning: Failed to download WLAN manifest from {wlan_raw_url}: {err}")
+
+            if wlan_tree is not None:
                 wlan_root = wlan_tree.getroot()
                 for elem in wlan_root.findall("remote") + wlan_root.findall("default"):
                     wlan_root.remove(elem)
                 for refs in wlan_root.findall("refs"):
                     wlan_root.remove(refs)
-                wlan_tree.write(wlan_manifest_path)
-
-            print("wlan.xml downloaded successfully.")
-
-            # Find and match WLAN tag across all repos in wlan manifest
-            wlan_tag = find_matched_wlan_tag(wlan_manifest_path)
+            else:
+                print("Warning: Could not download WLAN manifest (may be private or unavailable). Keeping existing wlan.xml.")
         else:
             print("No WLAN manifest tag found in vendor manifest refs.")
 
+    # Remove CLO remotes
+    for elem in root.findall("remote") + root.findall("default"):
+        root.remove(elem)
+
+    # Remove refs
+    for refs in root.findall("refs"):
+        root.remove(refs)
+
     # Ensure shallow cloning for each project in the manifest only for system
-    with open(manifest_path) as manifestxml:
-        tree = Et.parse(manifestxml)
-        root = tree.getroot()
+    if is_system:
+        for project in root.findall("project"):
+            project.set("clone-depth", "1")  # Set clone-depth for shallow clone if applicable
 
-        # Remove CLO remotes
-        for elem in root.findall("remote") + root.findall("default"):
-            root.remove(elem)
-
-        # Remove refs
-        for refs in root.findall("refs"):
-            root.remove(refs)
-
-        # Shallow clone
-        if is_system:
-            for project in root.findall("project"):
-                project.set("clone-depth", "1")  # Set clone-depth for shallow clone if applicable
-
-        # Write the updated manifest back to file
-        tree.write(manifest_path)
-
+    # Atomically write updated manifests to disk only after validation and cleanup succeed
+    write_manifest_atomic(tree, manifest_path)
     print(f"{manifest_name}.xml downloaded successfully.{' Shallow clone settings applied.' if is_system else ''}")
+
+    if wlan_tree is not None:
+        write_manifest_atomic(wlan_tree, wlan_manifest_path)
+        print("wlan.xml downloaded successfully.")
+        # Find and match WLAN tag across all repos in wlan manifest
+        wlan_tag = find_matched_wlan_tag(wlan_manifest_path)
+
     return wlan_tag
 
 
@@ -618,7 +640,11 @@ def main():
             print(list(REPOS_TO_MERGE.keys()))
             quit()
         if REPOS_TO_MERGE:
-            wlan_tag = merge_manifest(is_system, args.branch_to_merge)
+            try:
+                wlan_tag = merge_manifest(is_system, args.branch_to_merge)
+            except (subprocess.CalledProcessError, RuntimeError) as err:
+                print(f"Error: Failed to fetch manifest: {err}")
+                sys.exit(1)
             default_repos = list_default_repos(is_system)
             REPOS_TO_MERGE.clear()
             read_custom_manifest(default_repos)
