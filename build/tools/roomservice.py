@@ -40,7 +40,11 @@ def recurse_include(manifest):
     includes = manifest.findall('include')
     if includes is not None:
         for file in includes:
-            extra_manifest = ET.parse(extra_manifests_dir + file.get('name')).getroot()
+            include_path = extra_manifests_dir + file.get('name')
+            try:
+                extra_manifest = ET.parse(include_path).getroot()
+            except (IOError, ET.ParseError) as err:
+                sys.exit(f"Error: Failed to parse manifest '{include_path}': {err}")
             for elem in extra_manifest:
                 manifest.append(elem)
             for elem in recurse_include(extra_manifest):
