@@ -10,6 +10,7 @@
       <item>Metroid</item>
       <item>mumba</item>
       <item>asteroids</item>
+      <item>marble</item>
    </string-array>
 
    <string-array name="config_maintainer_name_list" translatable="false">
@@ -22,6 +23,7 @@
       <item>HELLBOY017</item>
       <item>NoEscape.exe</item>
       <item>rbnj</item>
+      <item>Ashwani</item>
    </string-array>
 
    <string-array name="config_maintainer_link_list" translatable="false">
@@ -34,6 +36,7 @@
       <item>https://t.me/HELLBOY017</item>
       <item>https://t.me/lostsignal_502</item>
       <item>https://t.me/rbn_j</item>
+      <item>https://t.me/uneven_exe</item>
    </string-array>
 
    <string-array name="config_donate_list" translatable="false">
@@ -46,6 +49,7 @@
       <item>https://buymeacoffee.com/hellboy017</item>
       <item>https://buymeacoffee.com/hellboy017</item>
       <item>https://buymeacoffee.com/hellboy017</item>
+      <item>https://buymeacoffee.com/ashwani_02</item>
    </string-array>
 
    <string-array name="config_group_list" translatable="false">
@@ -58,5 +62,6 @@
       <item>https://t.me/NeotericMetroid</item>
       <item>https://t.me/lostsignal_502</item>
       <item>https://t.me/rbn_j</item>
+      <item>https://t.me/ashwani_chat</item>
    </string-array>
 </resources>
