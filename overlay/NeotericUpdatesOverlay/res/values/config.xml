@@ -11,6 +11,7 @@
       <item>mumba</item>
       <item>asteroids</item>
       <item>marble</item>
+      <item>giulia</item>
    </string-array>
 
    <string-array name="config_maintainer_name_list" translatable="false">
@@ -24,6 +25,7 @@
       <item>NoEscape.exe</item>
       <item>rbnj</item>
       <item>Ashwani</item>
+      <item>ronard</item>
    </string-array>
 
    <string-array name="config_maintainer_link_list" translatable="false">
@@ -37,6 +39,7 @@
       <item>https://t.me/lostsignal_502</item>
       <item>https://t.me/rbn_j</item>
       <item>https://t.me/uneven_exe</item>
+      <item>https://t.me/therealronard</item>
    </string-array>
 
    <string-array name="config_donate_list" translatable="false">
@@ -50,6 +53,7 @@
       <item>https://buymeacoffee.com/hellboy017</item>
       <item>https://buymeacoffee.com/hellboy017</item>
       <item>https://buymeacoffee.com/ashwani_02</item>
+      <item>https://ko-fi.com/ronardnx</item>
    </string-array>
 
    <string-array name="config_group_list" translatable="false">
@@ -63,5 +67,6 @@
       <item>https://t.me/lostsignal_502</item>
       <item>https://t.me/rbn_j</item>
       <item>https://t.me/ashwani_chat</item>
+      <item>https://t.me/militianuchat</item>
    </string-array>
 </resources>
